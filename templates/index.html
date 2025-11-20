@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>FaceApp – розпізнавання облич</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap CSS (CDN) -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <!-- Font Awesome (іконки) -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    >
+
+    <style>
+        body {
+            background: #111827;
+            color: #e5e7eb;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .page-title {
+            margin-top: 30px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #9ca3af;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 16px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-header {
+            border-bottom: 1px solid #374151;
+            color: #e5e7eb;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            border: none;
+            font-weight: 600;
+            padding-inline: 20px;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .file-upload-container {
+            position: relative;
+            border: 2px dashed #4b5563;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .file-upload-container:hover {
+            border-color: #6366f1;
+            background: rgba(79, 70, 229, 0.1);
+        }
+
+        .file-upload-container input[type="file"] {
+            display: none;
+        }
+
+        .upload-label {
+            display: block;
+            color: #9ca3af;
+        }
+
+        .preview-img {
+            margin-top: 10px;
+            max-width: 100%;
+            max-height: 250px;
+            border-radius: 12px;
+            display: none;
+        }
+
+        #recognitionResult {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #111827;
+            border: 1px dashed #374151;
+            min-height: 60px;
+            font-size: 0.95rem;
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1080;
+        }
+
+        .progress {
+            background: #374151;
+        }
+
+        .progress-bar {
+            background: linear-gradient(135deg, #22c55e, #4ade80);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 class="page-title">Онлайновий застосунок для розпізнавання облич</h1>
+    <p class="subtitle">
+        Додайте приклади облич викладачів та протестуйте розпізнавання на нових фотографіях.
+    </p>
+
+    <div class="row g-4 mb-4">
+        <!-- Колонка: додавання облич -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="fas fa-user-plus me-2"></i> Додавання нових даних для розпізнавання
+                </div>
+                <div class="card-body">
+                    <form id="addFaceForm" class="needs-validation" novalidate action="/" method="post" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="nameInput" class="form-label">Ім'я та прізвище</label>
+                            <input type="text" class="form-control" id="nameInput" name="name" placeholder="Наприклад, Іван Іванович" required>
+                            <div class="invalid-feedback">
+                                Вкажіть ім'я людини, чий портрет ви додаєте.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Фотографія для навчання</label>
+                            <div class="file-upload-container" onclick="document.getElementById('addImageInput').click()">
+                                <input type="file" id="addImageInput" name="image" accept="image/*" required>
+                                <span class="upload-label">
+                                    <i class="fas fa-cloud-upload-alt me-2"></i>
+                                    Натисніть, щоб обрати файл зображення
+                                </span>
+                                <img id="addPhoto" class="preview-img" alt="Попередній перегляд">
+                            </div>
+                            <div class="invalid-feedback">
+                                Оберіть зображення з обличчям людини.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Додати дані для розпізнавання
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Колонка: розпізнавання -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="fas fa-search me-2"></i> Розпізнавання зображення
+                </div>
+                <div class="card-body">
+                    <form id="recognizeFaceForm" class="needs-validation" novalidate action="/recognize" method="post" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label class="form-label">Фотографія для розпізнавання</label>
+                            <div class="file-upload-container" onclick="document.getElementById('recognizeImageInput').click()">
+                                <input type="file" id="recognizeImageInput" name="image" accept="image/*" required>
+                                <span class="upload-label">
+                                    <i class="fas fa-image me-2"></i>
+                                    Натисніть, щоб обрати файл для розпізнавання
+                                </span>
+                                <img id="recognizePhoto" class="preview-img" alt="Попередній перегляд">
+                            </div>
+                            <div class="invalid-feedback">
+                                Оберіть зображення для розпізнавання.
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-magnifying-glass me-2"></i>
+                            Розпізнати людину
+                        </button>
+                    </form>
+
+                    <div id="recognitionResult" class="mt-3">
+                        Тут буде показано результат розпізнавання.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Контейнер для тостів -->
+    <div class="toast-container" id="toastContainer"></div>
+</div>
+
+<!-- Bootstrap JS (bundle) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+// ------------------- Валідація форм Bootstrap -------------------
+(function () {
+    'use strict';
+    const forms = document.querySelectorAll('.needs-validation');
+    Array.from(forms).forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!form.checkValidity()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            form.classList.add('was-validated');
+        }, false);
+    });
+})();
+
+// ------------------- Прев'ю зображень -------------------
+function setupImagePreview(inputId, imgId) {
+    const input = document.getElementById(inputId);
+    const img = document.getElementById(imgId);
+
+    if (!input || !img) return;
+
+    input.addEventListener('change', function () {
+        const file = this.files && this.files[0];
+        if (!file) {
+            img.style.display = 'none';
+            img.src = '';
+            return;
+        }
+        const url = URL.createObjectURL(file);
+        img.src = url;
+        img.style.display = 'block';
+    });
+}
+
+setupImagePreview('addImageInput', 'addPhoto');
+setupImagePreview('recognizeImageInput', 'recognizePhoto');
+
+// ------------------- Тости -------------------
+function displayToastMessage(message, category) {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
+    const bgClass =
+        category === 'success' ? 'bg-success' :
+        category === 'warning' ? 'bg-warning text-dark' :
+        category === 'danger'  ? 'bg-danger' :
+        'bg-secondary';
+
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast align-items-center text-white ${bgClass} border-0 mb-2`;
+    toastEl.setAttribute('role', 'alert');
+    toastEl.setAttribute('aria-live', 'assertive');
+    toastEl.setAttribute('aria-atomic', 'true');
+
+    toastEl.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
+                    aria-label="Close"></button>
+        </div>
+    `;
+
+    container.appendChild(toastEl);
+    const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+    toast.show();
+    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+}
+
+// ------------------- Обробка форми додавання -------------------
+const addFaceForm = document.getElementById('addFaceForm');
+if (addFaceForm) {
+    addFaceForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!addFaceForm.checkValidity()) {
+            addFaceForm.classList.add('was-validated');
+            return;
+        }
+
+        try {
+            const formData = new FormData(addFaceForm);
+            const response = await fetch(addFaceForm.action, {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            displayToastMessage(result.message || 'Операція виконана.', result.category || 'info');
+
+            if (response.ok && result.category === 'success') {
+                addFaceForm.reset();
+                addFaceForm.classList.remove('was-validated');
+                document.getElementById('addPhoto').style.display = 'none';
+            }
+        } catch (error) {
+            console.error(error);
+            displayToastMessage('Помилка мережі при додаванні обличчя.', 'danger');
+        }
+    });
+}
+
+// ------------------- Обробка форми розпізнавання -------------------
+const recognizeFaceForm = document.getElementById('recognizeFaceForm');
+const recognitionResultBlock = document.getElementById('recognitionResult');
+
+if (recognizeFaceForm && recognitionResultBlock) {
+    recognizeFaceForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!recognizeFaceForm.checkValidity()) {
+            recognizeFaceForm.classList.add('was-validated');
+            return;
+        }
+
+        recognitionResultBlock.innerHTML = `
+            <div class="d-flex align-items-center">
+                <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                <span>Виконується розпізнавання, зачекайте...</span>
+            </div>
+        `;
+
+        try {
+            const formData = new FormData(recognizeFaceForm);
+            const response = await fetch(recognizeFaceForm.action, {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                if (result.name) {
+                    const confidencePercent = Number(result.confidence).toFixed(2);
+                    recognitionResultBlock.innerHTML = `
+                        <p><strong>Розпізнана особа:</strong> ${result.name}</p>
+                        <p class="mb-1"><strong>Впевненість моделі:</strong> ${confidencePercent}%</p>
+                        <div class="progress" role="progressbar" aria-valuenow="${confidencePercent}" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: ${confidencePercent}%"></div>
+                        </div>
+                    `;
+                } else {
+                    recognitionResultBlock.innerHTML = `
+                        <p><strong>Результат:</strong> Невідома особа</p>
+                        <p class="mb-0 text-muted">Модель не знайшла збігів у базі даних.</p>
+                    `;
+                }
+
+                displayToastMessage(result.message || 'Операція виконана.', result.category || 'info');
+
+            } else {
+                recognitionResultBlock.innerHTML = `
+                    <p><strong>Помилка:</strong> ${result.message || 'Сталася невідома помилка.'}</p>
+                `;
+                displayToastMessage(result.message || 'Помилка розпізнавання.', result.category || 'danger');
+            }
+        } catch (error) {
+            console.error(error);
+            recognitionResultBlock.innerHTML = `
+                <p><strong>Помилка мережі:</strong> не вдалося надіслати запит до сервера.</p>
+            `;
+            displayToastMessage('Помилка мережі при розпізнаванні.', 'danger');
+        }
+    });
+}
+</script>
+
+</body>
+</html>
